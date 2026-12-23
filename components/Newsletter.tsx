@@ -5,12 +5,32 @@ import { useState, FormEvent } from "react";
 export default function Newsletter() {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    // TODO: Connect to your email service (ConvertKit, Mailchimp, Beehiiv, etc.)
-    // Example: fetch('/api/subscribe', { method: 'POST', body: JSON.stringify({ email }) })
-    setSubmitted(true);
+    if (loading) return;
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+
+      if (!response.ok || (await response.json()).success !== true) {
+        throw new Error("Subscription failed");
+      }
+
+      setSubmitted(true);
+    } catch {
+      setError("We couldn’t subscribe you right now. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -54,7 +74,7 @@ export default function Newsletter() {
             {submitted ? (
               <div className="mt-10 rounded-2xl border border-green-500/20 bg-green-500/10 p-6">
                 <p className="text-lg font-semibold text-green-400">
-                  You&apos;re in! Check your inbox to confirm.
+                  You&apos;re in! Keep an eye on your inbox.
                 </p>
               </div>
             ) : (
@@ -74,12 +94,18 @@ export default function Newsletter() {
                 />
                 <button
                   type="submit"
+                  disabled={loading}
                   className="rounded-full bg-white px-8 py-3.5 text-sm font-semibold text-stone-900
-                             transition-all hover:bg-stone-100 active:scale-[0.98] sm:rounded-l-none"
+                             transition-all hover:bg-stone-100 active:scale-[0.98] sm:rounded-l-none
+                             disabled:opacity-70 disabled:cursor-not-allowed"
                 >
-                  Subscribe
+                  {loading ? "Subscribing..." : "Subscribe"}
                 </button>
               </form>
+            )}
+
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>
             )}
 
             <p className="mt-4 text-xs text-stone-500">

@@ -6,10 +6,15 @@ const MAILERLITE_GROUP_ID = process.env.MAILERLITE_GROUP_ID || "";
 
 export async function POST(request: NextRequest) {
   try {
-    const { name, email } = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body.email !== "string") {
+      return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
+    }
 
-    if (!email) {
-      return NextResponse.json({ error: "Email is required" }, { status: 400 });
+    const email = body.email.trim();
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
     }
 
     if (!MAILERLITE_API_KEY) {
@@ -25,16 +30,17 @@ export async function POST(request: NextRequest) {
       },
       body: JSON.stringify({
         email,
-        fields: { name },
+        ...(name ? { fields: { name } } : {}),
         groups: MAILERLITE_GROUP_ID ? [MAILERLITE_GROUP_ID] : [],
       }),
     });
 
-    const data = await response.json();
-
     if (!response.ok) {
-      console.error("MailerLite error:", data);
-      return NextResponse.json({ error: "Subscription failed" }, { status: response.status });
+      console.error("MailerLite subscription failed:", response.status);
+      return NextResponse.json(
+        { error: "Subscription failed" },
+        { status: response.status === 429 ? 429 : 502 }
+      );
     }
 
     return NextResponse.json({ success: true });

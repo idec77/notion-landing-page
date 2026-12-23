@@ -9,23 +9,31 @@ export default function LeadForm() {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
+    setError("");
 
     try {
-      await fetch("/api/subscribe", {
+      const response = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim() }),
       });
-    } catch (error) {
-      console.error("Subscription error:", error);
-    }
 
-    setLoading(false);
-    setSubmitted(true);
+      if (!response.ok || (await response.json()).success !== true) {
+        throw new Error("Subscription failed");
+      }
+
+      setSubmitted(true);
+    } catch {
+      setError("We couldn’t process your request right now. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (submitted) {
@@ -48,8 +56,8 @@ export default function LeadForm() {
                 You will receive an email shortly!
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-stone-400">
-                We&apos;ve sent the template links to your inbox. Check your email
-                (and spam folder, just in case) for your free Notion templates.
+                Your request was accepted. Check your email (and spam folder,
+                just in case) for your free Notion templates.
               </p>
             </div>
           </div>
@@ -128,6 +136,10 @@ export default function LeadForm() {
                 {loading ? "Sending..." : "Send Me the Templates →"}
               </button>
             </form>
+
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>
+            )}
 
             <p className="mt-4 text-xs text-stone-500">
               Your info is safe. Unsubscribe anytime.
